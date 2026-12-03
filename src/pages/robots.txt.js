@@ -11,7 +11,8 @@
 // Bingbot, Googlebot) must stay allowed or the site drops out of AI answers.
 import { SITE_URL } from "../components/Essential/Seo";
 
-const PRIVATE_PATHS = ["/api/", "/lg", "/logs", "/embed/", "/e2e-report"];
+// /variant-b: the hero split-test page, only meant to be seen at / (see src/proxy.js)
+const PRIVATE_PATHS = ["/api/", "/lg", "/logs", "/embed/", "/e2e-report", "/variant-b"];
 
 // [group comment, user agents]
 const AI_CRAWLERS = [

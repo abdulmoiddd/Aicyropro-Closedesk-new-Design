@@ -13,8 +13,11 @@ const nextConfig = {
       // One URL for Terms (handoff doc, section 2)
       { source: "/termofuse", destination: "/terms", permanent: true },
       { source: "/audit", destination: "/free-website-audit", permanent: true },
-      // The hero test variant is only ever served at / (see src/proxy.js)
-      { source: "/variant-b", destination: "/", permanent: false },
+      // NO redirect for /variant-b. src/proxy.js serves it at / for half of visitors,
+      // and on Netlify a /variant-b -> / redirect also fires on that internal rewrite:
+      // / -> rewrite /variant-b -> 307 to / -> ... ERR_TOO_MANY_REDIRECTS for every
+      // "b" visitor (found live 2026-12-03). A direct visit to /variant-b just shows
+      // the B homepage, whose canonical is "/", and robots.txt disallows the path.
     ];
   },
   async headers() {
