@@ -40,6 +40,15 @@ export const BRAND = {
   // /company/aicyro-solutions, the URL in aicyro.com's schema, which returns 404.)
   sameAs: ["https://www.linkedin.com/company/aicyro007"],
 
+  // The person who built CloseDesk. Published as a schema.org Person and as the
+  // SoftwareApplication's creator: a named expert behind a product is a strong
+  // E-E-A-T signal for AI engines.
+  creator: {
+    name: "Abdul Moid",
+    jobTitle: "Full Stack Developer and Lead AI Engineer",
+    linkedin: "https://www.linkedin.com/in/abdulmoiddd/",
+  },
+
   // Public contact for sales questions. null = left out.
   contactEmail: "info@aicyro.com",
 };

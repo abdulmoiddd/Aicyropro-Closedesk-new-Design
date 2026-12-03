@@ -59,6 +59,21 @@ const ORGANIZATION = {
     : {}),
 };
 
+// The person who built CloseDesk (BRAND.creator)
+const CREATOR_ID = `${SITE_URL}/#creator`;
+const CREATOR = BRAND.creator
+  ? {
+      "@type": "Person",
+      "@id": CREATOR_ID,
+      name: BRAND.creator.name,
+      jobTitle: BRAND.creator.jobTitle,
+      url: BRAND.creator.linkedin,
+      sameAs: [BRAND.creator.linkedin],
+      worksFor: { "@id": ORG_ID },
+      knowsAbout: ["Full-stack web development", "AI engineering", "Conversational AI", "Voice agents"],
+    }
+  : null;
+
 const WEBSITE = {
   "@type": "WebSite",
   "@id": `${SITE_URL}/#website`,
@@ -90,6 +105,7 @@ const SOFTWARE = {
   audience: { "@type": "BusinessAudience", audienceType: `${BRAND.audience}: ${BRAND.trades.join(", ")}` },
   provider: { "@id": ORG_ID },
   publisher: { "@id": ORG_ID },
+  ...(CREATOR ? { creator: { "@id": CREATOR_ID } } : {}),
 };
 
 // The done-for-you service around the software (what a buyer actually purchases).
@@ -164,7 +180,7 @@ export default function Seo({
 
   const graph = noindex
     ? null
-    : { "@context": "https://schema.org", "@graph": [ORGANIZATION, WEBSITE, SOFTWARE, SERVICE, webPage, ...(crumbs ? [crumbs] : []), ...schema] };
+    : { "@context": "https://schema.org", "@graph": [ORGANIZATION, WEBSITE, SOFTWARE, SERVICE, ...(CREATOR ? [CREATOR] : []), webPage, ...(crumbs ? [crumbs] : []), ...schema] };
 
   return (
     <Head>

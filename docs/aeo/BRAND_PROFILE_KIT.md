@@ -18,6 +18,7 @@ After each profile goes live, add its URL to `BRAND.sameAs` in `src/config/brand
 | Category | AI answering service / AI receptionist for home-service businesses |
 | Serves | US home-service companies: HVAC, plumbing, restoration, roofing, electrical, pest control, appliance repair |
 | Team | Aicyro, a product team based in Pakistan, working only with US home-service companies |
+| Built by | Abdul Moid, Full Stack Developer and Lead AI Engineer, https://www.linkedin.com/in/abdulmoiddd/ |
 | Logo | `public/icon-512.png` (square), `public/og-image-1200x630.jpg` (banner) |
 
 ## Tagline (max 60 characters)

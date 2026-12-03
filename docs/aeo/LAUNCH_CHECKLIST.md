@@ -45,6 +45,9 @@ Status on 2026-12-02: all code is done and checked locally (production build pas
 - [x] LinkedIn https://www.linkedin.com/company/aicyro007 (verified: website field is aicyro.com) added to `BRAND.sameAs`.
 - [ ] Add CloseDesk to that LinkedIn page (Products section or a Showcase Page) using the words in `BRAND_PROFILE_KIT.md`, with website https://aicyro.pro.
 
+### On Abdul Moid's LinkedIn profile
+- [ ] Add a Position "Full Stack Developer and Lead AI Engineer" at AICYRO (pick the company page https://www.linkedin.com/company/aicyro007 so it links), and a Project "CloseDesk" with URL https://aicyro.pro and the medium description from `BRAND_PROFILE_KIT.md`. The site's schema already names him as CloseDesk's creator; matching words on his profile confirm it.
+
 ### On aicyro.com (the company site)
 - [ ] Add `"@id": "https://aicyro.com/#organization"` to its Organization schema. aicyro.pro already uses this id, so both sites then describe one company.
 - [ ] Fix its `sameAs`: replace the 404 LinkedIn URL (/company/aicyro-solutions) with https://www.linkedin.com/company/aicyro007. Check the Facebook, X and Instagram links too.

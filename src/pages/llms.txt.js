@@ -33,6 +33,7 @@ function buildLlmsTxt(settings) {
     s.guarantee && s.guarantee.leads != null
       ? `Guarantee: if CloseDesk captures fewer than ${s.guarantee.leads} leads in the first 30 days, the first month is free.`
       : null,
+    BRAND.creator ? `Built by: ${BRAND.creator.name}, ${BRAND.creator.jobTitle} (${BRAND.creator.linkedin}).` : null,
     `Team: ${BRAND.legalName}, a software and AI company based in ${BRAND.teamLocation}. The CloseDesk team works only with US home-service companies.`,
     "Not a fit for: businesses with no incoming leads, nothing urgent, or crews that can't take more jobs.",
     BRAND.contactEmail ? `Contact: ${BRAND.contactEmail}` : null,
