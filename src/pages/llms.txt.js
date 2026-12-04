@@ -33,7 +33,6 @@ function buildLlmsTxt(settings) {
     s.guarantee && s.guarantee.leads != null
       ? `Guarantee: if CloseDesk captures fewer than ${s.guarantee.leads} leads in the first 30 days, the first month is free.`
       : null,
-    BRAND.creator ? `Built by: ${BRAND.creator.name}, ${BRAND.creator.jobTitle} (${BRAND.creator.linkedin}).` : null,
     `Team: ${BRAND.legalName}, a software and AI company based in ${BRAND.teamLocation}. The CloseDesk team works only with US home-service companies.`,
     "Not a fit for: businesses with no incoming leads, nothing urgent, or crews that can't take more jobs.",
     BRAND.contactEmail ? `Contact: ${BRAND.contactEmail}` : null,
@@ -56,7 +55,12 @@ function buildLlmsTxt(settings) {
     `- [Home](${SITE_URL}/): what CloseDesk does, coverage modes, a sample call and chat, setup steps, pricing model and FAQ`,
     `- [CloseDesk vs. an answering service](${SITE_URL}/closedesk-vs-answering-service): side-by-side comparison and when each one fits`,
     `- [Free lead audit](${SITE_URL}/free-website-audit): 7 questions, about 90 seconds, a PDF report of what unanswered leads cost a business`,
+    `- [AI answering service for plumbers](${SITE_URL}/ai-answering-service-for-plumbers): what happens to a plumbing call nobody can pick up, and what CloseDesk does with it`,
+    `- [About CloseDesk and Aicyro](${SITE_URL}/about): who builds and runs CloseDesk, who it is for, and how to reach us`,
     "",
+    "## Optional",
+    "",
+    `- [Full text of this site](${SITE_URL}/llms-full.txt): the overview, every question and answer, and the comparison table in one file`,
     `- [${BRAND.legalName}](${BRAND.companySite}): the company behind CloseDesk`,
     "",
     "## Policies",
@@ -65,7 +69,7 @@ function buildLlmsTxt(settings) {
     `- [Terms of use](${SITE_URL}/terms)`,
     `- [Cookie policy](${SITE_URL}/cookie)`,
     "",
-    ...(BRAND.sameAs.length ? ["## Official profiles", "", ...BRAND.sameAs.map((u) => `- ${u}`), ""] : []),
+    ...(BRAND.sameAs.length ? ["## Official profiles", "", ...BRAND.sameAs.map((u) => `- [LinkedIn](${u})`), ""] : []),
   ].join("\n");
 }
 

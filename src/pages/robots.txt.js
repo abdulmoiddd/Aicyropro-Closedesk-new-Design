@@ -12,7 +12,10 @@
 import { SITE_URL } from "../components/Essential/Seo";
 
 // /variant-b: the hero split-test page, only meant to be seen at / (see src/proxy.js)
-const PRIVATE_PATHS = ["/api/", "/lg", "/logs", "/embed/", "/e2e-report", "/variant-b"];
+// /variant-b is NOT listed: Google must be able to crawl it to read its canonical to "/".
+// Do not add a noindex header to it (the proxy rewrites / to /variant-b, so it could leak
+// onto the homepage).
+const PRIVATE_PATHS = ["/api/", "/lg", "/logs", "/embed/", "/e2e-report"];
 
 // [group comment, user agents]
 const AI_CRAWLERS = [
@@ -25,9 +28,15 @@ const AI_CRAWLERS = [
   ["Other answer engines and open datasets", ["DuckAssistBot", "MistralAI-User", "CCBot"]],
 ];
 
+// Stated AI-use preference (Cloudflare-originated Content-Signal, a preference not enforcement).
+// Training is allowed, matching the per-bot Allow rules above. To opt out of training, set
+// ai-train=no AND move the training bots into a "Disallow: /" group.
+const CONTENT_SIGNAL = "Content-Signal: search=yes, ai-input=yes, ai-train=yes";
+
 function group(agents) {
   return [
     ...agents.map((a) => `User-agent: ${a}`),
+    CONTENT_SIGNAL,
     "Allow: /",
     ...PRIVATE_PATHS.map((p) => `Disallow: ${p}`),
   ].join("\n");

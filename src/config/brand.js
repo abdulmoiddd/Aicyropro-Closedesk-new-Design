@@ -49,6 +49,10 @@ export const BRAND = {
     linkedin: "https://www.linkedin.com/in/abdulmoiddd/",
   },
 
+  // Founder of Aicyro, supplied by the owner (2026-12-04). Published as a Person and as the
+  // Organization's founder. Add a `linkedin` URL here once it has been opened and verified.
+  founder: { name: "Muhammad Saadullah", jobTitle: "Founder" },
+
   // Public contact for sales questions. null = left out.
   contactEmail: "info@aicyro.com",
 };

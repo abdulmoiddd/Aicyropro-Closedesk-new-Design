@@ -3,6 +3,7 @@
 // design's header and footer and a keyboard skip link.
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
+import Motion from "./Motion";
 
 export default function SiteLayout({ children, headerVariant = "full", onHome = false, mainClassName }) {
   return (
@@ -13,6 +14,7 @@ export default function SiteLayout({ children, headerVariant = "full", onHome = 
         {children}
       </main>
       <SiteFooter />
+      <Motion />
     </div>
   );
 }

@@ -29,8 +29,9 @@ export default function TermsOfService() {
     <LegalLayout>
     <div className="relative min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
       <Seo
-        title="Terms of Service | Aicyro"
-        description="Read the Terms of Service for Aicyro. Understand the rules and regulations governing the use of our website and services."
+        title="Terms of Service | CloseDesk by Aicyro"
+        description="The terms that govern use of the CloseDesk website and services from Aicyro, including your rights, our responsibilities and how to reach us."
+        about={null}
       />
 
       {/* Decorative Grid Background */}

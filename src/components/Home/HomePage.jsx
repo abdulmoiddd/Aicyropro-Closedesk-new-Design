@@ -69,13 +69,8 @@ const STEPS = [
   ["Step 4 · Both", "Live, then tuned", "You sign off and it starts answering. We review conversations with you for 60 days."],
 ];
 
-const HOWTO_SCHEMA = {
-  "@type": "HowTo",
-  "@id": `${SITE_URL}/#setup`,
-  name: "How a home-service company gets CloseDesk set up",
-  description: "Setup is done for you by Aicyro. Your part is one call about how you run your shop.",
-  step: STEPS.map(([, name, text], i) => ({ "@type": "HowToStep", position: i + 1, name, text, url: `${SITE_URL}/#setup` })),
-};
+// HowTo JSON-LD removed: Google dropped HowTo rich results in Sept 2023, and this is a
+// sales onboarding flow rather than a task the reader performs. The visible #setup section stays.
 
 export default function HomePage({
   hero,
@@ -105,7 +100,7 @@ export default function HomePage({
 
   return (
     <SiteLayout onHome>
-      <Seo path="/" schema={[faqSchema(`${SITE_URL}/#faq`, doubts), HOWTO_SCHEMA]} />
+      <Seo path="/" schema={[faqSchema(`${SITE_URL}/#faq`, doubts)]} />
 
       {/* Hero: headline, subheadline and image come from settings (swappable, split-tested) */}
       <section className="hero">
@@ -244,7 +239,7 @@ export default function HomePage({
       <section className="band" id="setup" style={proof && proof.quote ? { paddingTop: 0 } : undefined}>
         <div className="wrap col" style={{ gap: 36 }}>
           <div className="col intro">
-            <h2>You approve it. We do the rest.</h2>
+            <h2>How does CloseDesk get set up? You approve it, we do the rest.</h2>
             <p className="lead">Setup is our job. Your part is answering questions about how you run your shop.</p>
           </div>
           <ol className="rail">

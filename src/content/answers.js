@@ -56,8 +56,19 @@ export function coreAnswers({ pricing, daysToLive } = {}) {
       `CloseDesk is built for US home-service companies that get urgent calls, including ${TRADES_TEXT}. It fits best when leads already come in but some go unanswered at night, at lunch or on your busiest days. It is not a fit if you have no leads yet, or if your crews can't take more jobs.`,
     ],
     ["What does it take to set up CloseDesk?", setupAnswer(daysToLive)],
+    [
+      "Who built CloseDesk?",
+      `CloseDesk is built and run by Aicyro Solutions, a software and AI company in Islamabad, Pakistan, that works only with US home-service companies. ${BRAND.founder.name} is the founder of Aicyro. Aicyro does the setup for each client and reviews CloseDesk's conversations with the client for 60 days after go-live.`,
+    ],
   ];
 }
+
+/**
+ * One self-contained passage (about 145 words) that defines CloseDesk end to end.
+ * Written to be quoted whole by an AI engine. Used by /llms-full.txt.
+ */
+export const OVERVIEW_PASSAGE =
+  "CloseDesk is an AI booking desk for US home-service companies, built and run by Aicyro. It answers your phone, website chat and messaging apps whenever your team can't pick up: after hours, as overflow when lines are busy, or on every call. It greets the customer in your company's name, asks about the issue, urgency and address, and follows only the rules you approved. It does not quote prices or promise arrival times on its own, and it says it is an AI if asked. Then it either books the visit on your calendar or pages your on-call technician with the job details, and logs every conversation in your Pulse dashboard. Aicyro does the setup after one call about your services, hours, service area and on-call rotation, then reviews conversations with you for 60 days. You keep your CRM and your office team, and you own every lead, transcript and booking.";
 
 /** FAQPage JSON-LD node from [question, answer] pairs. */
 export function faqSchema(id, pairs) {

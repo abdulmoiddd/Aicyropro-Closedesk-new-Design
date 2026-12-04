@@ -3,7 +3,7 @@
 // the existing quiz cut from 16 steps to 7, the trade picker is question 1, the email
 // is asked at question 3 so a partial answer is still a lead, and no site nav here.
 import { useEffect, useRef, useState } from "react";
-import Seo from "../components/Essential/Seo";
+import Seo, { SITE_URL, ORG_ID } from "../components/Essential/Seo";
 import SiteLayout from "../components/Site/SiteLayout";
 import { QUESTIONS, TOTAL_QUESTIONS } from "../content/auditQuiz";
 import { money } from "../content/homeContent";
@@ -41,6 +41,25 @@ function OptionGrid({ q, value, onPick, invalid }) {
     </div>
   );
 }
+
+const AUDIT_PATH = "/free-website-audit";
+const AUDIT_APP_ID = `${SITE_URL}${AUDIT_PATH}#app`;
+const AUDIT_SCHEMA = {
+  "@type": "WebApplication",
+  "@id": AUDIT_APP_ID,
+  name: "CloseDesk Free Lead Audit",
+  url: `${SITE_URL}${AUDIT_PATH}`,
+  description:
+    "Answer 7 questions in about 90 seconds and get a PDF report of your coverage gap, what it is worth in dollars a month, and where leads slip away.",
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  audience: { "@type": "BusinessAudience", audienceType: "US home-service companies" },
+  provider: { "@id": ORG_ID },
+  isPartOf: { "@id": `${SITE_URL}/#website` },
+  mainEntityOfPage: { "@id": `${SITE_URL}${AUDIT_PATH}#webpage` },
+};
 
 export default function FreeLeadAudit() {
   const [step, setStep] = useState(0);
@@ -158,8 +177,12 @@ export default function FreeLeadAudit() {
   return (
     <SiteLayout headerVariant="minimal" mainClassName="page">
       <Seo
-        title="Free Lead Audit: CloseDesk"
-        description="See what unanswered calls and messages cost your business. 90 seconds, instant report."
+        title="Free Lead Audit for Home-Service Companies | CloseDesk"
+        description="Answer 7 questions in about 90 seconds and get a PDF report of your coverage gap, what it is worth in dollars a month, and where leads slip away. Free."
+        path={AUDIT_PATH}
+        about={AUDIT_APP_ID}
+        breadcrumb={[{ name: "Free lead audit", path: AUDIT_PATH }]}
+        schema={[AUDIT_SCHEMA]}
       />
       <div className="wrap two">
         <div className="col" style={{ gap: 22 }}>

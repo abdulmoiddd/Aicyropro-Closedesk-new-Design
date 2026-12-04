@@ -26,8 +26,9 @@ export default function PrivacyPolicy() {
     <LegalLayout>
     <div className="relative min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
       <Seo
-        title="Privacy Policy | Aicyro"
-        description="Read our Privacy Policy to understand how Aicyro collects, uses, and protects your personal information."
+        title="Privacy Policy | CloseDesk by Aicyro"
+        description="How Aicyro collects, uses and protects personal information from CloseDesk visitors and clients, and how to contact us about your privacy rights."
+        about={null}
       />
 
       {/* Decorative Grid Background */}

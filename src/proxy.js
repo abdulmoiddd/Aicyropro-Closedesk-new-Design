@@ -12,7 +12,12 @@ export const config = {
   matcher: ["/"],
 };
 
+// Crawlers and speed tools always get variant A with no cookie: deterministic HTML for
+// indexing, and a cookie-free response the CDN can cache.
+const BOT_UA = /bot|crawl|spider|slurp|bingpreview|lighthouse|pagespeed|gtmetrix|facebookexternalhit|embedly|quora link preview|whatsapp|telegram|discord|linkedinbot|twitterbot|chatgpt-user|claude-user|perplexity-user|mistralai-user|meta-externalagent|cohere|headless|python-requests|curl|wget/i;
+
 export function proxy(request) {
+  if (BOT_UA.test(request.headers.get("user-agent") || "")) return NextResponse.next();
   let variant = request.cookies.get(COOKIE)?.value;
   const isNew = variant !== "a" && variant !== "b";
   if (isNew) variant = Math.random() < 0.5 ? "a" : "b";

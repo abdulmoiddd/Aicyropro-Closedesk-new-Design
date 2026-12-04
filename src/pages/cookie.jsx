@@ -19,8 +19,9 @@ export default function CookiePolicy() {
     <LegalLayout>
     <div className="relative min-h-screen flex flex-col bg-[var(--background)] text-[var(--foreground)] transition-colors duration-200">
       <Seo
-        title="Strict Cookie Policy | Aicyro"
-        description="Learn how Aicyro strictly uses first-party cookies solely for deal personalization and core functionality without invasive third-party tracking."
+        title="Cookie Policy | CloseDesk by Aicyro"
+        description="How CloseDesk and Aicyro use first-party cookies for core site functions and opt-in analytics, and how to change your cookie choices."
+        about={null}
       />
 
       {/* Decorative Grid Background */}

@@ -58,16 +58,26 @@ function useYieldToControls() {
       }
       root.classList.toggle("cd-chat-yield", covered);
     };
+    // elementsFromPoint forces a style and layout pass, so never run it every scroll frame.
+    // Wait until scrolling pauses (and at most about 6 times a second while it continues).
+    let timer = 0;
+    let last = 0;
     const schedule = () => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(check);
+      clearTimeout(timer);
+      const wait = Math.max(120, 160 - (performance.now() - last));
+      timer = setTimeout(() => {
+        last = performance.now();
+        requestAnimationFrame(check);
+      }, wait);
     };
 
     schedule();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       root.classList.remove("cd-chat-yield");

@@ -68,11 +68,27 @@ const ARTICLE_SCHEMA = {
   // Switch to a Person (name, url, jobTitle) once a named author is approved: stronger E-E-A-T.
   author: { "@id": ORG_ID },
   publisher: { "@id": ORG_ID },
+  isPartOf: { "@id": `${SITE_URL}/#website` },
   mainEntityOfPage: { "@id": `${SITE_URL}${PATH}#webpage` },
   about: [{ "@id": `${SITE_URL}/#closedesk` }, { "@type": "Thing", name: "Answering service" }],
 };
 
-const FAQ = [["Is CloseDesk better than an answering service?", SHORT_ANSWER], ...SECTIONS.map(([q, a]) => [q, a])];
+// Only questions that appear as visible headings (the short answer has no question heading).
+const FAQ = SECTIONS.map(([q, a]) => [q, a]);
+
+// The three ways to handle a call nobody can pick up (no competitor names)
+const OPTIONS_SCHEMA = {
+  "@type": "ItemList",
+  "@id": `${SITE_URL}${PATH}#options`,
+  name: "Ways to handle a call nobody on your team can pick up",
+  itemListOrder: "https://schema.org/ItemListUnordered",
+  numberOfItems: 3,
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "CloseDesk", item: { "@id": `${SITE_URL}/#closedesk` } },
+    { "@type": "ListItem", position: 2, name: "Answering service" },
+    { "@type": "ListItem", position: 3, name: "Voicemail or contact form" },
+  ],
+};
 
 export default function CloseDeskVsAnsweringService() {
   return (
@@ -83,7 +99,7 @@ export default function CloseDeskVsAnsweringService() {
         description="An answering service takes a message. CloseDesk answers phone, chat and messages in seconds and books the job or pages your on-call tech."
         breadcrumb={[{ name: "CloseDesk vs. an answering service", path: PATH }]}
         dateModified={UPDATED}
-        schema={[ARTICLE_SCHEMA, faqSchema(`${SITE_URL}${PATH}#faq`, FAQ)]}
+        schema={[ARTICLE_SCHEMA, OPTIONS_SCHEMA, faqSchema(`${SITE_URL}${PATH}#faq`, FAQ)]}
       />
 
       <article className="wrap article">

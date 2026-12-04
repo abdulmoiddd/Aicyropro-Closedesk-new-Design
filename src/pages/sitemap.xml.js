@@ -2,25 +2,26 @@
 // Add a page here when you add a public route (and to /llms.txt).
 import { SITE_URL } from "../components/Essential/Seo";
 
-const PAGES = [
-  { path: "/", changefreq: "weekly", priority: "1.0" },
-  { path: "/closedesk-vs-answering-service", changefreq: "monthly", priority: "0.8" },
-  { path: "/free-website-audit", changefreq: "monthly", priority: "0.8" },
-  { path: "/privacy", changefreq: "yearly", priority: "0.3" },
-  { path: "/terms", changefreq: "yearly", priority: "0.3" },
-  { path: "/cookie", changefreq: "yearly", priority: "0.3" },
-];
-
-// Bump when page content changes meaningfully
+// Per-page lastmod: bump a page's date only when its content changes meaningfully.
+// (Google ignores lastmod that is not accurate, and ignores changefreq/priority entirely.)
 const LAST_MODIFIED = "2026-12-02";
+const PAGES = [
+  { path: "/", lastmod: LAST_MODIFIED },
+  { path: "/closedesk-vs-answering-service", lastmod: LAST_MODIFIED },
+  { path: "/free-website-audit", lastmod: LAST_MODIFIED },
+  { path: "/ai-answering-service-for-plumbers", lastmod: "2026-12-04" },
+  { path: "/about", lastmod: "2026-12-04" },
+  // Legal pages: set to the real "last updated" date of each policy (TO CONFIRM)
+  { path: "/privacy", lastmod: LAST_MODIFIED },
+  { path: "/terms", lastmod: LAST_MODIFIED },
+  { path: "/cookie", lastmod: LAST_MODIFIED },
+];
 
 function buildSitemap() {
   const urls = PAGES.map(
     (p) => `  <url>
     <loc>${SITE_URL}${p.path === "/" ? "/" : p.path}</loc>
-    <lastmod>${LAST_MODIFIED}</lastmod>
-    <changefreq>${p.changefreq}</changefreq>
-    <priority>${p.priority}</priority>
+    <lastmod>${p.lastmod}</lastmod>
   </url>`
   ).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>

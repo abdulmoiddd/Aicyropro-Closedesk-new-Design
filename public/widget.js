@@ -659,6 +659,7 @@
 
   const iframe = document.createElement("iframe");
   iframe.id = "closedesk-chat-frame";
+  iframe.title = "CloseDesk AI assistant chat";
   iframe.src = `${baseUrl}/embed/chatbot?tenant=${encodeURIComponent(
     tenantId
   )}&anonId=${encodeURIComponent(anonId)}&host=${encodeURIComponent(

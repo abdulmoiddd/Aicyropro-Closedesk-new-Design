@@ -42,10 +42,12 @@ const ORGANIZATION = {
   alternateName: BRAND.company,
   url: `${BRAND.companySite}/`,
   logo: { "@type": "ImageObject", url: `${SITE_URL}/icon-512.png`, width: 512, height: 512 },
+  disambiguatingDescription:
+    "Aicyro Solutions of Islamabad, Pakistan (aicyro.com), maker of CloseDesk. Not Aicyros, the European cybersecurity project at aicyros.eu.",
   description:
     "Aicyro Solutions is a software and AI company in Islamabad, Pakistan. It makes CloseDesk, an AI booking desk for US home-service companies, and its Pulse dashboard.",
   // Same address facts the company publishes on aicyro.com
-  address: { "@type": "PostalAddress", addressRegion: BRAND.companyRegion, addressCountry: "PK" },
+  address: { "@type": "PostalAddress", addressLocality: "Islamabad", addressRegion: BRAND.companyRegion, addressCountry: "PK" },
   knowsAbout: [
     "AI answering service",
     "AI receptionist",
@@ -54,6 +56,7 @@ const ORGANIZATION = {
     "Custom AI software",
   ],
   ...(BRAND.sameAs.length ? { sameAs: BRAND.sameAs } : {}),
+  ...(BRAND.founder ? { founder: { "@id": `${SITE_URL}/#founder` } } : {}),
   ...(BRAND.contactEmail
     ? { contactPoint: { "@type": "ContactPoint", contactType: "sales", email: BRAND.contactEmail, areaServed: "US", availableLanguage: "en" } }
     : {}),
@@ -71,6 +74,17 @@ const CREATOR = BRAND.creator
       sameAs: [BRAND.creator.linkedin],
       worksFor: { "@id": ORG_ID },
       knowsAbout: ["Full-stack web development", "AI engineering", "Conversational AI", "Voice agents"],
+    }
+  : null;
+
+const FOUNDER = BRAND.founder
+  ? {
+      "@type": "Person",
+      "@id": `${SITE_URL}/#founder`,
+      name: BRAND.founder.name,
+      jobTitle: BRAND.founder.jobTitle,
+      worksFor: { "@id": ORG_ID },
+      ...(BRAND.founder.linkedin ? { sameAs: [BRAND.founder.linkedin] } : {}),
     }
   : null;
 
@@ -102,7 +116,7 @@ const SOFTWARE = {
     "Done-for-you setup and 60 days of hands-on tuning",
     "No per-lead fees",
   ],
-  audience: { "@type": "BusinessAudience", audienceType: `${BRAND.audience}: ${BRAND.trades.join(", ")}` },
+  audience: { "@type": "BusinessAudience", audienceType: BRAND.audience },
   provider: { "@id": ORG_ID },
   publisher: { "@id": ORG_ID },
   ...(CREATOR ? { creator: { "@id": CREATOR_ID } } : {}),
@@ -122,6 +136,9 @@ const SERVICE = {
   availableChannel: { "@type": "ServiceChannel", serviceUrl: `${SITE_URL}/free-website-audit`, name: "Free lead audit" },
   isRelatedTo: { "@id": `${SITE_URL}/#closedesk` },
 };
+
+// Pages that are about the product and so carry the SoftwareApplication + Service nodes
+const PRODUCT_PATHS = new Set(["/", "/closedesk-vs-answering-service", "/ai-answering-service-for-plumbers"]);
 
 /**
  * Per-page SEO head.
@@ -143,6 +160,9 @@ export default function Seo({
   schema = [],
   breadcrumb,
   dateModified,
+  pageType = "WebPage",
+  about, // pass null on pages that are not about the product (e.g. legal pages)
+  product, // emit the SoftwareApplication + Service nodes (default: only on pages about the product)
 }) {
   const router = useRouter();
   const pagePath = path ?? canonicalPath(router?.asPath);
@@ -151,15 +171,15 @@ export default function Seo({
   const socialDescription = ogDescription || (title === DEFAULT_TITLE ? DEFAULT_OG_DESCRIPTION : description);
 
   const webPage = {
-    "@type": "WebPage",
+    "@type": pageType,
     "@id": `${pageUrl}#webpage`,
     url: pageUrl,
     name: title,
     description,
     inLanguage: "en-US",
     isPartOf: { "@id": `${SITE_URL}/#website` },
-    about: { "@id": `${SITE_URL}/#closedesk` },
-    primaryImageOfPage: { "@type": "ImageObject", url: imageUrl },
+    ...(about === null ? {} : { about: { "@id": about || `${SITE_URL}/#closedesk` } }),
+    primaryImageOfPage: { "@type": "ImageObject", url: imageUrl, width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT },
     ...(dateModified ? { dateModified } : {}),
   };
 
@@ -178,9 +198,10 @@ export default function Seo({
       : null;
   if (crumbs) webPage.breadcrumb = { "@id": crumbs["@id"] };
 
+  const showProduct = product ?? PRODUCT_PATHS.has(pagePath);
   const graph = noindex
     ? null
-    : { "@context": "https://schema.org", "@graph": [ORGANIZATION, WEBSITE, SOFTWARE, SERVICE, ...(CREATOR ? [CREATOR] : []), webPage, ...(crumbs ? [crumbs] : []), ...schema] };
+    : { "@context": "https://schema.org", "@graph": [ORGANIZATION, WEBSITE, ...(showProduct ? [SOFTWARE, SERVICE] : []),...(CREATOR ? [CREATOR] : []), ...(FOUNDER ? [FOUNDER] : []), webPage, ...(crumbs ? [crumbs] : []), ...schema] };
 
   return (
     <Head>
