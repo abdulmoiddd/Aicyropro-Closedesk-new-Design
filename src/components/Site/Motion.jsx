@@ -53,6 +53,7 @@ export default function Motion() {
         { rootMargin: "0px 0px -8% 0px", threshold: 0.06 }
       );
       const seen = new Map(); // parent -> next sibling index, for a short stagger inside a group
+      const pending = new Set();
       document.querySelectorAll(REVEAL).forEach((el) => {
         if (el.getBoundingClientRect().top < vh) return; // already in view: leave it alone
         const i = seen.get(el.parentNode) || 0;
@@ -60,10 +61,35 @@ export default function Motion() {
         el.style.setProperty("--rv-i", String(Math.min(i, 5)));
         el.classList.add("rv");
         io.observe(el);
+        pending.add(el);
       });
+
+      // A fast scroll or an anchor jump can skip past elements without them ever intersecting.
+      // Reveal anything now above the viewport at once (no animation) so it is never left hidden.
+      let sweepTimer = 0;
+      const sweep = () => {
+        sweepTimer = 0;
+        const gone = [];
+        pending.forEach((el) => {
+          if (el.classList.contains("rv-in")) pending.delete(el);
+          else if (el.getBoundingClientRect().bottom < 0) gone.push(el);
+        });
+        gone.forEach((el) => {
+          el.classList.add("rv-in", "rv-skip");
+          io.unobserve(el);
+          pending.delete(el);
+        });
+      };
+      const onScroll = () => {
+        if (!sweepTimer && pending.size) sweepTimer = setTimeout(sweep, 160);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+
       cleanups.push(() => {
+        clearTimeout(sweepTimer);
+        window.removeEventListener("scroll", onScroll);
         io.disconnect();
-        document.querySelectorAll(".cd .rv").forEach((el) => el.classList.add("rv-in"));
+        document.querySelectorAll(".cd .rv").forEach((el) => el.classList.add("rv-in", "rv-skip"));
       });
     }
 

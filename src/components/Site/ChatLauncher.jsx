@@ -59,7 +59,7 @@ function useYieldToControls() {
       root.classList.toggle("cd-chat-yield", covered);
     };
     // elementsFromPoint forces a style and layout pass, so never run it every scroll frame.
-    // Wait until scrolling pauses (and at most about 6 times a second while it continues).
+    // Throttled to roughly 6 checks a second while scrolling, plus one after it stops.
     let timer = 0;
     let last = 0;
     const schedule = () => {

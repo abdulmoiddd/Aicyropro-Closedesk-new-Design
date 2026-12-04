@@ -378,3 +378,66 @@ html.cd-chat-yield .cdw-launcher { opacity: 0; transform: translateY(8px); point
 /* Header and footer bars on the legal pages (see LegalLayout.jsx) */
 .cd.cd--bar { min-height: 0; display: block; }
 .cd--bar-top { position: sticky; top: 0; z-index: 30; }
+
+/* ---------------- MOTION (scroll reveal, micro-interactions, smooth scroll) ----------------
+   Compositor-only properties (opacity, transform), no transition: all, no blur or glow loops.
+   Everything below is wrapped for prefers-reduced-motion: no-preference. */
+
+/* Native smooth scrolling for anchor links and in-page jumps; sticky header never covers a target */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.cd) { scroll-behavior: smooth; scroll-padding-top: 84px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Scroll reveal: Motion.jsx adds .rv only to elements that start below the fold */
+  .cd .rv {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    will-change: opacity, transform;
+  }
+  .cd .rv.rv-in {
+    opacity: 1;
+    transform: none;
+    will-change: auto;
+    transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--rv-i, 0) * 70ms);
+  }
+
+  .cd .rv.rv-skip { transition: none; }
+
+  /* Buttons: soft lift on hover (pointer devices only), press on click */
+  .cd .btn, .cd a.linkbtn { transition: background-color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease, color 0.2s ease; }
+  @media (hover: hover) {
+    .cd .btn:hover { transform: translate3d(0, -2px, 0); box-shadow: 0 8px 20px -10px rgba(138, 43, 226, 0.55); }
+    .cd a.linkbtn:hover { transform: translate3d(2px, 0, 0); }
+    .cd .modes li, .cd .doubt { transition: border-color 0.25s ease; }
+    .cd .modes li:hover, .cd .doubt:hover { border-top-color: var(--accent); }
+  }
+  .cd .btn:active { transform: translate3d(0, 0, 0) scale(0.98); box-shadow: none; transition-duration: 0.08s; }
+
+  /* Header link underline draws in */
+  .cd .navlink { background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat; background-position: 0 100%; background-size: 0 1px; transition: background-size 0.25s ease, color 0.2s ease; }
+  .cd .navlink:hover { background-size: 100% 1px; }
+
+  /* Scroll progress hairline: pure CSS, driven by the page scroll (Chromium and Safari 26+; ignored elsewhere) */
+  @supports (animation-timeline: scroll()) {
+    html:has(.cd)::after {
+      content: "";
+      position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 70;
+      background: var(--accent, #8a2be2);
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      pointer-events: none;
+      animation: cd-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+    @keyframes cd-progress { to { transform: scaleX(1); } }
+  }
+}
+
+/* Looping waveform bars stop while off screen (Motion.jsx toggles .is-offscreen) */
+.cd .wave.is-offscreen i { animation-play-state: paused; }
+
+/* Cheaper scrolling: skip rendering far-below-the-fold blocks until they are near the viewport.
+   "auto" remembers the real size after the first render, so nothing jumps. */
+.cd #faq, .cd .final, .cd > footer { content-visibility: auto; contain-intrinsic-size: auto 560px; }
