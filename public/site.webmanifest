@@ -1,0 +1,14 @@
+{
+  "name": "CloseDesk by Aicyro",
+  "short_name": "CloseDesk",
+  "description": "CloseDesk is an AI booking desk for US home-service companies. It answers calls, chat and messages and books the job.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#f4f4f5",
+  "theme_color": "#8a2be2",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
