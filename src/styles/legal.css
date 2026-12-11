@@ -1,0 +1,83 @@
+/* Legal documents (privacy, terms, cookies). Kept from the previous site stylesheet:
+   only the rules these pages use, scoped under .site. */
+
+.site {
+  --font-display: var(--font-site-display, "Bricolage Grotesque"), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-site-body, "Instrument Sans"), ui-sans-serif, system-ui, sans-serif;
+  --nav-h: 0px; /* the new header is sticky and in flow, so documents need no offset */
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.site h1,
+.site h2,
+.site h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.site h1 { font-size: var(--text-display); line-height: 1.02; max-width: 16ch; }
+.site h2 { font-size: var(--text-section); line-height: 1.06; max-width: 22ch; }
+.site h3 { font-size: var(--text-title); line-height: 1.2; max-width: 32ch; letter-spacing: -0.015em; }
+.site p { text-wrap: pretty; }
+
+.site .lead { font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); max-width: 56ch; }
+.site .muted { color: var(--color-ink-2); }
+.site .num { font-variant-numeric: tabular-nums; }
+
+.site .wrap { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* the hero settles once on load, staggered by --i; it never depends on script */
+.settle { animation: rise-in 640ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
+@media (prefers-reduced-motion: reduce) { .settle { animation: none; } .doc__head h1 { animation: none; } }
+
+.doc { padding-top: calc(var(--nav-h) + var(--space-3xl)); padding-bottom: var(--section-gap); }
+.doc__head { display: grid; gap: var(--space-lg); padding-bottom: var(--space-2xl); border-bottom: 1px solid var(--color-ink); margin-bottom: var(--space-2xl); }
+.doc__grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: var(--gap-columns); align-items: start; }
+.doc__toc { position: sticky; top: calc(var(--nav-h) + var(--space-xl)); display: grid; gap: var(--space-2xs); }
+.doc__toc a { display: flex; align-items: center; min-height: 36px; font-size: var(--text-sm); color: var(--color-ink-2); text-decoration: none; border-left: 2px solid var(--color-rule); padding-left: var(--space-md); transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out); }
+.doc__toc a:hover { color: var(--color-ink); border-color: var(--color-accent); }
+.doc__toc a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.doc__body > section { padding-block: var(--space-xl); border-bottom: 1px solid var(--color-rule); scroll-margin-top: calc(var(--nav-h) + var(--space-lg)); }
+.doc__body > section:first-child { padding-top: 0; }
+.doc__body h2 { font-size: var(--text-xl); max-width: none; margin-bottom: var(--space-md); }
+.doc__body h3 { font-size: var(--text-lg); margin: var(--space-lg) 0 var(--space-xs); }
+.doc__body p,
+.doc__body li { color: var(--color-ink-2); line-height: 1.7; max-width: 70ch; }
+.doc__body p + p { margin-top: var(--space-sm); }
+.doc__body ul { padding-left: var(--space-lg); margin: var(--space-sm) 0; display: grid; gap: var(--space-xs); }
+.doc__body a { color: var(--color-ink); text-decoration-color: var(--color-accent); }
+
+.doc-sec { padding-block: var(--space-xl); border-top: 1px solid var(--color-rule); scroll-margin-top: calc(var(--nav-h) + var(--space-lg)); }
+.doc-sec:first-child { border-top: 0; padding-top: 0; }
+.doc-pod { padding-top: var(--space-lg); border-top: 2px solid var(--color-ink); }
+.doc-pod nav a { min-height: 32px; display: flex; align-items: center; }
+.doc-pod nav a:active { color: var(--color-accent); }
+.doc-pod nav a:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 4px; }
+
+.doc__head h1 { animation: head-wipe 900ms var(--ease-out) 120ms both; }
+@keyframes head-wipe {
+  from { clip-path: inset(-12% -4% 100% -4%); transform: translateY(28px); }
+  to { clip-path: inset(-12% -4% -18% -4%); transform: none; }
+}
+
+@media (max-width: 64rem) {
+  .doc__grid { grid-template-columns: minmax(0, 1fr); }
+  .doc__toc { position: static; display: none; }
+}
