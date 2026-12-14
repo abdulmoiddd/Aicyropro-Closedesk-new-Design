@@ -3,6 +3,40 @@ import { db } from "./firebase";
 import { ref, get } from "firebase/database";
 import { getSiteSettingsCached } from "../config/siteSettings";
 
+// Chatbot config is read on every chat and voice turn and changes rarely, yet a
+// Firebase read costs 0.3 to 1.7 s of dead air before the model even starts. Turns
+// in a real conversation are tens of seconds apart, so a plain TTL cache is almost
+// always cold. This one is stale-while-revalidate:
+//   - younger than CONFIG_FRESH_MS: served as is
+//   - younger than CONFIG_MAX_STALE_MS: served at once, refreshed in the background
+//   - older: fetched and waited for
+// An admin change (including the voiceEnabled kill switch) therefore reaches a live
+// conversation within roughly one turn after CONFIG_FRESH_MS, and never later than
+// CONFIG_MAX_STALE_MS.
+const CONFIG_FRESH_MS = 30000;
+const CONFIG_MAX_STALE_MS = 90000;
+const configCache = new Map();
+
+async function getConfigSnapshot(path) {
+  const hit = configCache.get(path);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < CONFIG_FRESH_MS) return hit.snap;
+
+  const refresh = () => get(ref(db, path)).then((snap) => {
+    configCache.set(path, { at: Date.now(), snap, refreshing: false });
+    return snap;
+  });
+
+  if (hit && age < CONFIG_MAX_STALE_MS) {
+    if (!hit.refreshing) {
+      hit.refreshing = true;
+      refresh().catch(() => { hit.refreshing = false; });
+    }
+    return hit.snap;
+  }
+  return refresh();
+}
+
 /**
  * ============================================================================
  * SINGLE SOURCE OF TRUTH ARCHITECTURE & BOUNDARIES
@@ -304,7 +338,7 @@ export async function getMasterRuleBook(
     let snapshot = null;
     if (tenantId && tenantId !== "default") {
       try {
-        const tenantSnap = await get(ref(db, `tenants/${tenantId}/chatbot_config`));
+        const tenantSnap = await getConfigSnapshot(`tenants/${tenantId}/chatbot_config`);
         if (tenantSnap.exists()) {
           snapshot = tenantSnap;
           isAicyroDesk = false;
@@ -312,7 +346,7 @@ export async function getMasterRuleBook(
       } catch (_) {}
     }
     if (!snapshot) {
-      snapshot = await get(ref(db, "settings/chatbot_config"));
+      snapshot = await getConfigSnapshot("settings/chatbot_config");
     }
     if (snapshot.exists()) {
       const data = snapshot.val();
