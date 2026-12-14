@@ -16,6 +16,7 @@ const END_SILENCE_MS = 500;         // quiet time that ends an utterance (lower 
 const MIN_UTTERANCE_MS = 300;       // less voiced audio than this is a cough or click
 const MAX_UTTERANCE_MS = 20000;
 const PRE_ROLL_FRAMES = 5;          // audio kept from before speech was detected
+const ECHO_TAIL_MS = 350;           // echo guard stays on this long after audio stops
 
 const MAX_TOOL_HOPS = 4;
 
@@ -102,6 +103,8 @@ export class FishVoiceCall {
     this.synthTail = Promise.resolve();
     this.currentAudio = null;
     this.speaking = false;
+    this.playedOk = false;   // true once any audio has actually played in this call
+    this.lastAudioAt = 0;    // when audio last stopped, for the echo guard's tail
 
     this.stream = null;
     this.ctx = null;
@@ -204,7 +207,10 @@ export class FishVoiceCall {
     const rms = Math.sqrt(sum / frame.length);
     const frameMs = (frame.length / this.ctx.sampleRate) * 1000;
 
-    const botTalking = this.speaking;
+    // The guard has to outlast the audio itself: the room still carries the agent's
+    // last word for a moment after playback ends, and that echo must not count as
+    // the visitor starting to speak.
+    const botTalking = this.speaking || Date.now() - this.lastAudioAt < ECHO_TAIL_MS;
     const threshold = Math.max(MIN_SPEECH_THRESHOLD, this.noiseFloor * NOISE_MULTIPLIER) * (botTalking ? BOT_SPEAKING_BOOST : 1);
     const loud = rms > threshold;
 
@@ -587,9 +593,20 @@ export class FishVoiceCall {
       audio.muted = this.getMuted();
       this.currentAudio = audio;
 
+      // Set before play(), not after it resolves. play() takes a few hundred ms to
+      // start, and until this is true the echo guard is off, so the agent's own
+      // opening word came back through the microphone and barged in on itself.
+      this.speaking = true;
+
+      let settled = false;
       const finish = () => {
-        URL.revokeObjectURL(url);
+        if (settled) return;
+        settled = true;
+        this.lastAudioAt = Date.now();
         if (this.currentAudio === audio) this.currentAudio = null;
+        // Revoked on the next tick. A play() that is still pending needs the source,
+        // and pulling it away mid-start fails the playback with NotSupportedError.
+        setTimeout(() => URL.revokeObjectURL(url), 0);
         resolve();
       };
       audio.onended = finish;
@@ -597,15 +614,21 @@ export class FishVoiceCall {
       audio.onpause = () => { if (playbackId !== this.playbackId) finish(); };
 
       audio.play().then(() => {
+        this.playedOk = true;
         if (playbackId !== this.playbackId) { audio.pause(); return; }
-        this.speaking = true;
         if (!this.recording && myTurn === this.turnId) this.emit("state", "SPEAKING");
         if (metrics && !metrics.first_audio) metrics.first_audio = Date.now();
       }).catch((error) => {
-        // Only a real autoplay block (NotAllowedError) means the browser refused to
-        // play. Cutting the agent off pauses audio whose play() is still pending,
-        // which rejects with AbortError; that is a normal interruption, not a block.
-        if (error?.name === "NotAllowedError") this.emit("playbackBlocked", error);
+        // Stopping the agent ourselves (barge-in, a new turn, the call ending) rejects
+        // here as AbortError, and a released blob rejects as NotSupportedError. Neither
+        // means the browser refused to make sound, so neither may touch the mute state:
+        // treating them as a block is what silenced the agent mid-call. Only a genuine
+        // autoplay refusal counts, and only before anything has played, because after
+        // that the page is plainly allowed to play audio.
+        const ourOwnStop = playbackId !== this.playbackId || this.stopped;
+        if (!ourOwnStop && !this.playedOk && error?.name === "NotAllowedError") {
+          this.emit("playbackBlocked", error);
+        }
         finish();
       });
     });
@@ -616,6 +639,7 @@ export class FishVoiceCall {
     this.playbackTail = Promise.resolve();
     this.synthTail = Promise.resolve();
     this.speaking = false;
+    this.lastAudioAt = Date.now();
     const audio = this.currentAudio;
     this.currentAudio = null;
     if (audio) { try { audio.pause(); } catch (_) {} }
