@@ -605,7 +605,7 @@ export default function AicyroChatbot({ tenantId: propTenantId, siteMode = false
       if (abortControllerRef.current.signal.aborted) return;
 
       const url = URL.createObjectURL(blob); const audio = new Audio(url); window.currentAudio = audio;
-      audio.play().catch((err) => { uiLogger.warn("audio", "playback_blocked", { error: err }); setIsMuted(true); });
+      audio.play().catch((err) => { if (err?.name === "AbortError") return; uiLogger.warn("audio", "playback_blocked", { error: err }); if (err?.name === "NotAllowedError") setIsMuted(true); });
     } catch (error) { if (error.name !== "AbortError") uiLogger.error("tts", "polly_error", { error }); }
   };
 
