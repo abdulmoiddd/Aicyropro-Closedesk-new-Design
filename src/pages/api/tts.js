@@ -100,6 +100,7 @@ async function handler(req, res, apiLogger) {
       duration_ms,
     });
 
+    res.setHeader("Server-Timing", `fish;dur=${duration_ms}`);
     res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Cache-Control", "no-store");
     Readable.fromWeb(upstream.body).pipe(res);
