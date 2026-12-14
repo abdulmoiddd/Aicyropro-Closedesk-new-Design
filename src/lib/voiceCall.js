@@ -12,7 +12,7 @@ const MIN_SPEECH_THRESHOLD = 0.015; // RMS floor so a silent room never triggers
 const NOISE_MULTIPLIER = 3.5;       // speech must be this far above the room noise
 const BOT_SPEAKING_BOOST = 2.5;     // demand more energy while the agent talks (echo guard)
 const START_FRAMES = 2;             // consecutive loud frames before speech counts
-const END_SILENCE_MS = 700;         // quiet time that ends an utterance
+const END_SILENCE_MS = 500;         // quiet time that ends an utterance (lower = snappier, but cuts off slow talkers)
 const MIN_UTTERANCE_MS = 300;       // less voiced audio than this is a cough or click
 const MAX_UTTERANCE_MS = 20000;
 const PRE_ROLL_FRAMES = 5;          // audio kept from before speech was detected
@@ -99,6 +99,7 @@ export class FishVoiceCall {
     this.turnId = 0;             // bumped to invalidate any in-flight turn
     this.playbackId = 0;         // bumped to invalidate queued audio
     this.playbackTail = Promise.resolve();
+    this.synthTail = Promise.resolve();
     this.currentAudio = null;
     this.speaking = false;
 
@@ -165,6 +166,7 @@ export class FishVoiceCall {
 
     this.emit("state", "LISTENING");
     this.emit("started");
+    this.warmUp();
     this.sayGreeting();
     return true;
   }
@@ -320,21 +322,87 @@ export class FishVoiceCall {
     await this.runTurn(value, myTurn, this.metrics);
   }
 
-  async chat(messages) {
+  /**
+   * Ask the brain for the next message. The reply streams in as it is written, and
+   * `onSentence` is called with each complete sentence the moment it exists, so the
+   * first one can be on its way to text-to-speech while the model is still writing.
+   * Resolves to the final assistant message, or null if the turn was cut off.
+   */
+  async chatStream(messages, myTurn, onSentence) {
     const txId = generateCorrelationId();
     const response = await fetchWithTrace(
       "/api/voice-chat",
       { method: "POST", headers: this.headers({ "Content-Type": "application/json" }), body: JSON.stringify({ session_id: this.sessionId, messages }), timeout: 30000 },
       txId,
     );
-    const body = await response.json().catch(() => ({}));
     if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
       const error = new Error(body.error || `Voice chat ${response.status}`);
       error.status = response.status;
       throw error;
     }
-    if (body.versions) { this.versions = body.versions; this.emit("versions", body.versions); }
-    return body.message;
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffered = "";   // partial NDJSON line
+    let pending = "";    // text not yet handed to onSentence
+    let final = null;
+    let spokeFirstChunk = false;
+
+    const flushSentences = (force) => {
+      // A sentence ends at . ! or ? followed by whitespace (so "2.5" and "Mr." mid-word
+      // are not split); at the end of the reply whatever is left is a sentence too.
+      const re = /[\s\S]*?[.!?]+["')\]]*\s+/y; // sticky: a match must start where the last ended, so no text is skipped
+      let consumed = 0;
+      let m;
+      while ((m = re.exec(pending)) !== null) {
+        const sentence = m[0].trim();
+        consumed = re.lastIndex;
+        if (sentence) onSentence(sentence);
+      }
+      if (consumed) spokeFirstChunk = true;
+      pending = pending.slice(consumed);
+
+      // Time to first audio is set by how long the first chunk takes to synthesise,
+      // and models like to open with one long sentence. Break the very first chunk at
+      // its first clause boundary (comma, semicolon, colon) once it has some length.
+      if (!spokeFirstChunk && !force) {
+        const clause = pending.match(/^(.{24,}?[,;:])\s/s);
+        if (clause) {
+          onSentence(clause[1].trim());
+          pending = pending.slice(clause[0].length);
+          spokeFirstChunk = true;
+        }
+      }
+      if (force && pending.trim()) { onSentence(pending.trim()); pending = ""; }
+    };
+
+    const handleLine = (line) => {
+      if (!line.trim()) return;
+      const event = JSON.parse(line);
+      if (event.type === "text") { pending += event.delta; flushSentences(false); }
+      else if (event.type === "done") { final = event; }
+      else if (event.type === "error") { throw new Error(event.error || "Voice chat stream failed"); }
+    };
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (myTurn !== this.turnId) { reader.cancel().catch(() => {}); return null; }
+      if (done) break;
+      buffered += decoder.decode(value, { stream: true });
+      let nl;
+      while ((nl = buffered.indexOf("\n")) >= 0) {
+        handleLine(buffered.slice(0, nl));
+        buffered = buffered.slice(nl + 1);
+      }
+    }
+    if (buffered.trim()) handleLine(buffered);
+    flushSentences(true);
+
+    if (!final) throw new Error("Voice chat ended without a reply");
+    if (final.versions) { this.versions = final.versions; this.emit("versions", final.versions); }
+    if (final.timings) this.emit("serverTimings", final.timings);
+    return final.message;
   }
 
   async runTool(call, metrics) {
@@ -375,33 +443,38 @@ export class FishVoiceCall {
   async runTurn(userText, myTurn, metrics) {
     this.messages.push({ role: "user", content: userText });
     const base = this.messages.length; // history is rolled back to here if the request fails
+    const spoken = []; // playback promises, awaited before the turn is declared finished
 
     try {
       for (let hop = 0; hop < MAX_TOOL_HOPS; hop++) {
         this.emit("state", "PROCESSING");
-        const reply = await this.chat(this.messages);
-        if (myTurn !== this.turnId) return;
+        const reply = await this.chatStream(this.messages, myTurn, (sentence) => {
+          // Fires mid-stream: synthesis starts now, playback is queued in order.
+          if (myTurn === this.turnId) spoken.push(this.speak(sentence, myTurn, metrics));
+        });
+        if (myTurn !== this.turnId || !reply) return;
         if (metrics) metrics.llm_done = Date.now();
 
-        const spoken = (reply.content || "").trim();
+        const text = (reply.content || "").trim();
         const calls = reply.tool_calls || [];
 
         if (calls.length) {
-          // Speak the filler ("sure, one sec") while the tools run, so there is no dead air.
-          if (spoken) { this.emit("botMessage", spoken); this.speak(spoken, myTurn, metrics); }
+          // Any words before the tool call ("sure, one sec") are already playing,
+          // so the tools run without dead air.
+          if (text) this.emit("botMessage", text);
           const results = await Promise.all(calls.map((c) => this.runTool(c, metrics)));
           if (myTurn !== this.turnId) return;
           this.messages.push(reply, ...calls.map((c, i) => ({ role: "tool", tool_call_id: c.id, content: JSON.stringify(results[i]) })));
           continue;
         }
 
-        if (spoken) {
-          this.messages.push({ role: "assistant", content: spoken });
-          this.emit("botMessage", spoken);
-          await this.speak(spoken, myTurn, metrics);
+        if (text) {
+          this.messages.push({ role: "assistant", content: text });
+          this.emit("botMessage", text);
         }
         break;
       }
+      await Promise.all(spoken);
     } catch (error) {
       if (myTurn !== this.turnId) return;
       this.messages.length = Math.min(this.messages.length, base);
@@ -443,6 +516,15 @@ export class FishVoiceCall {
 
   // ----------------------------------------------------------------- speaking
 
+  /** Fire-and-forget: primes the server's config cache while the greeting plays. */
+  warmUp() {
+    fetchWithTrace(
+      "/api/voice-chat",
+      { method: "POST", headers: this.headers({ "Content-Type": "application/json" }), body: JSON.stringify({ session_id: this.sessionId, warm: true }), timeout: 10000 },
+      generateCorrelationId(),
+    ).catch(() => {});
+  }
+
   async sayGreeting() {
     const text = String(this.greeting || "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
     if (!text) return;
@@ -472,7 +554,15 @@ export class FishVoiceCall {
   speak(text, myTurn, metrics) {
     if (this.getMuted()) return Promise.resolve();
     const playbackId = this.playbackId;
-    const blobs = splitSentences(text).map((s) => this.fetchSpeech(s));
+    // Synthesis is queued one sentence at a time. Running them in parallel made the
+    // first sentence, the only one that matters for how fast the reply starts, slower
+    // because Fish was busy with the rest. Playback of sentence N takes longer than
+    // synthesising N+1, so the queue never runs dry.
+    const blobs = splitSentences(text).map((sentence) => {
+      const job = this.synthTail.then(() => (playbackId === this.playbackId && !this.stopped ? this.fetchSpeech(sentence) : null));
+      this.synthTail = job.catch(() => {});
+      return job;
+    });
 
     const run = async () => {
       for (const pending of blobs) {
@@ -521,6 +611,7 @@ export class FishVoiceCall {
   stopPlayback() {
     this.playbackId++;
     this.playbackTail = Promise.resolve();
+    this.synthTail = Promise.resolve();
     this.speaking = false;
     const audio = this.currentAudio;
     this.currentAudio = null;
