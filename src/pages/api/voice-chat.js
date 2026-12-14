@@ -1,7 +1,9 @@
 // src/pages/api/voice-chat.js
 // The voice agent's brain. The browser sends the running conversation (after Fish
-// speech-to-text) and gets back one assistant message: spoken text, or tool calls
-// the browser then runs through /api/sync-voice before asking again.
+// speech-to-text) and gets back one assistant message as a newline-delimited JSON
+// stream: {type:"text",delta} chunks as the model writes, then {type:"done",message}.
+// The browser starts speaking the first sentence before the model has finished, and
+// runs any tool calls through /api/sync-voice before asking again.
 import OpenAI from "openai";
 import { ref, get } from "firebase/database";
 import { db } from "../../lib/firebase";
@@ -89,6 +91,14 @@ async function handler(req, res, apiLogger) {
   if (!session_id || !isValidSessionId(session_id)) {
     return res.status(400).json({ error: "A valid session_id is required.", code: "INVALID_SESSION" });
   }
+
+  // Warm-up: the browser sends this while the greeting is still playing, so the
+  // first real turn finds the chatbot config already cached instead of paying a
+  // cold Firebase read. No model call, nothing is stored.
+  if (req.body?.warm === true) {
+    try { await getMasterRuleBook("voice", {}, "", resolveTenantId(req)); } catch (_) { /* best effort */ }
+    return res.status(204).end();
+  }
   const messages = sanitizeMessages(rawMessages);
   if (!messages || messages.length === 0) {
     return res.status(400).json({ error: "messages must be a non-empty valid array.", code: "INVALID_PAYLOAD" });
@@ -107,39 +117,52 @@ async function handler(req, res, apiLogger) {
     return res.status(429).json({ error: budget.error, code: budget.code, tenantId });
   }
 
+  const t0 = Date.now();
+  const timings = {};
+  let released = false;
   const release = (tokens) => {
+    if (released) return;
+    released = true;
     budget.commit(tokens);
     concurrency.release();
   };
 
   try {
-    if (isTenant) {
-      const tenantSnap = await get(ref(db, `tenants/${tenantId}`));
-      if (!tenantSnap.exists()) {
-        release(0);
-        apiLogger.warn("security", "unauthorized_fake_tenant_voice_access", { context: { tenantId } });
-        return res.status(404).json({ error: `Tenant '${tenantId}' not found or unauthorized.` });
+    // The tenant check and the prospect read are independent, so they run together.
+    const prospectPath = isTenant ? `tenants/${tenantId}/prospects/${session_id}` : `prospects/${session_id}`;
+    const readProspect = async () => {
+      try {
+        let snap = await get(ref(db, prospectPath));
+        if (!snap.exists() && isTenant) snap = await get(ref(db, `prospects/${session_id}`));
+        return snap;
+      } catch (dbErr) {
+        apiLogger.error("Firebase read error during voice turn:", dbErr);
+        return null;
       }
+    };
+    const [tenantSnap, prospectSnap] = await Promise.all([
+      isTenant ? get(ref(db, `tenants/${tenantId}`)) : Promise.resolve(null),
+      readProspect(),
+    ]);
+    if (isTenant && !tenantSnap.exists()) {
+      release(0);
+      apiLogger.warn("security", "unauthorized_fake_tenant_voice_access", { context: { tenantId } });
+      return res.status(404).json({ error: `Tenant '${tenantId}' not found or unauthorized.` });
     }
+    timings.prospect = Date.now() - t0;
 
     let serverContext = {};
     let privacyPatch = [];
     let factualSummary = "No prior conversation.";
-    const prospectPath = isTenant ? `tenants/${tenantId}/prospects/${session_id}` : `prospects/${session_id}`;
-    try {
-      let prospectSnap = await get(ref(db, prospectPath));
-      if (!prospectSnap.exists() && isTenant) prospectSnap = await get(ref(db, `prospects/${session_id}`));
-      if (prospectSnap.exists()) {
-        const data = prospectSnap.val();
-        serverContext = data.context_patch || {};
-        privacyPatch = data.privacy_patch || [];
-        if (data.factual_summary) factualSummary = data.factual_summary;
-      }
-    } catch (dbErr) {
-      apiLogger.error("Firebase read error during voice turn:", dbErr);
+    if (prospectSnap && prospectSnap.exists()) {
+      const data = prospectSnap.val();
+      serverContext = data.context_patch || {};
+      privacyPatch = data.privacy_patch || [];
+      if (data.factual_summary) factualSummary = data.factual_summary;
     }
 
     const { instructions, botConfig } = await getMasterRuleBook("voice", serverContext, String(retrievedKnowledge).slice(0, 8000), tenantId);
+    timings.rulebook = Date.now() - t0;
 
     if (botConfig.voiceEnabled === false) {
       release(0);
@@ -160,8 +183,9 @@ TOOL CALLING PROTOCOL (CRITICAL):
 SPOKEN REPLY PROTOCOL (CRITICAL):
 - Your reply is converted to speech. Write plain spoken sentences only: no markdown, lists, emoji, brackets, or the "|" character.
 - Keep each turn to one or two short sentences, then stop and let the visitor speak. Ask one question at a time.
+- Open with a short first sentence (a few words) so speech can start at once.
 - Do not restate what the visitor just said before answering.
-- When you must call a tool, say a short natural filler first (for example "Sure, one sec") in the same turn.
+- When you must call a tool, say at most one short filler such as "Sure, one sec." and then call it. Never describe what you are about to do.
 - The visitor's words come from automatic speech recognition and may contain errors. Confirm emails, phone numbers and website addresses by reading them back before saving them.`;
 
     const model = botConfig.aiModel || DEFAULT_VOICE_LLM;
@@ -174,16 +198,53 @@ SPOKEN REPLY PROTOCOL (CRITICAL):
 
     const startTime = Date.now();
     const openai = new OpenAI({ apiKey });
-    const completion = await openai.chat.completions.create({
+    const stream = await openai.chat.completions.create({
       model,
       messages: [{ role: "system", content: systemPrompt }, ...messages],
       tools: VOICE_TOOLS,
       temperature: parseFloat(botConfig.temperature ?? 0.4),
       max_tokens: 220,
+      stream: true,
+      stream_options: { include_usage: true },
     });
 
-    const choice = completion.choices?.[0]?.message || {};
-    const usage = completion.usage || {};
+    res.writeHead(200, {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no",
+      // Compression middleware holds small writes back until the response ends, which
+      // would turn the stream into one late delivery. Identity opts this route out.
+      "Content-Encoding": "identity",
+    });
+    const send = (event) => {
+      res.write(JSON.stringify(event) + "\n");
+      if (typeof res.flush === "function") res.flush();
+    };
+
+    let content = "";
+    const toolCalls = [];
+    let usage = {};
+    let firstDelta = null;
+
+    for await (const chunk of stream) {
+      if (chunk.usage) usage = chunk.usage;
+      const delta = chunk.choices?.[0]?.delta;
+      if (!delta) continue;
+      if (delta.content) {
+        if (firstDelta === null) firstDelta = Date.now() - t0;
+        content += delta.content;
+        send({ type: "text", delta: delta.content });
+      }
+      for (const tc of delta.tool_calls || []) {
+        const slot = (toolCalls[tc.index] ||= { id: "", type: "function", function: { name: "", arguments: "" } });
+        if (tc.id) slot.id = tc.id;
+        if (tc.function?.name) slot.function.name += tc.function.name;
+        if (tc.function?.arguments) slot.function.arguments += tc.function.arguments;
+      }
+    }
+
+    timings.first_token = firstDelta;
+    timings.llm = Date.now() - t0;
     release(usage.total_tokens || 500);
 
     recordAuthoritativeAiTrace({
@@ -202,17 +263,24 @@ SPOKEN REPLY PROTOCOL (CRITICAL):
       duration_ms: Date.now() - startTime,
     });
 
-    return res.status(200).json({
+    send({
+      type: "done",
       message: {
         role: "assistant",
-        content: choice.content || null,
-        ...(choice.tool_calls?.length ? { tool_calls: choice.tool_calls } : {}),
+        content: content || null,
+        ...(toolCalls.length ? { tool_calls: toolCalls.filter(Boolean) } : {}),
       },
       versions: sessionVersions,
+      timings: { ...timings, prompt_tokens: usage.prompt_tokens, cached_tokens: usage.prompt_tokens_details?.cached_tokens },
     });
+    return res.end();
   } catch (error) {
     release(0);
     apiLogger.error("Voice chat turn failed:", error);
+    if (res.headersSent) {
+      res.write(JSON.stringify({ type: "error", error: "The voice agent could not respond." }) + "\n");
+      return res.end();
+    }
     return res.status(502).json({ error: "The voice agent could not respond." });
   }
 }
