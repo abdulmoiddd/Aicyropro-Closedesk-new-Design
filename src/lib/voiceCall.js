@@ -602,7 +602,10 @@ export class FishVoiceCall {
         if (!this.recording && myTurn === this.turnId) this.emit("state", "SPEAKING");
         if (metrics && !metrics.first_audio) metrics.first_audio = Date.now();
       }).catch((error) => {
-        this.emit("playbackBlocked", error);
+        // Only a real autoplay block (NotAllowedError) means the browser refused to
+        // play. Cutting the agent off pauses audio whose play() is still pending,
+        // which rejects with AbortError; that is a normal interruption, not a block.
+        if (error?.name === "NotAllowedError") this.emit("playbackBlocked", error);
         finish();
       });
     });
@@ -615,7 +618,7 @@ export class FishVoiceCall {
     this.speaking = false;
     const audio = this.currentAudio;
     this.currentAudio = null;
-    if (audio) { try { audio.pause(); audio.src = ""; } catch (_) {} }
+    if (audio) { try { audio.pause(); } catch (_) {} }
   }
 
   /** The visitor started talking: cut the agent off and drop whatever it was doing. */
