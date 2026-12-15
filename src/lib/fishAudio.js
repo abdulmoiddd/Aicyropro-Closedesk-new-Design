@@ -2,13 +2,18 @@
 // Server-only client for Fish Audio speech-to-text (/v1/asr) and text-to-speech (/v1/tts).
 // The API key is read from the environment and must never be sent to the browser.
 
+import {
+  DEFAULT_FISH_REFERENCE_ID,
+  FISH_REFERENCE_ID_PATTERN,
+  isFishReferenceId,
+} from "./fishVoices";
+
+export { DEFAULT_FISH_REFERENCE_ID };
+
 const FISH_BASE_URL = "https://api.fish.audio";
 
 // Default voice and model. Both can be overridden per deployment through env vars.
-export const DEFAULT_FISH_REFERENCE_ID = "737b80e271894878b6923887273df8f2";
 const DEFAULT_FISH_TTS_MODEL = "s3-pro-free";
-
-const REFERENCE_ID_PATTERN = /^[a-f0-9]{32}$/i;
 
 function getFishKey() {
   // .env.local stores this as "Fish_API_KEY"; accept the upper-case spelling too.
@@ -18,15 +23,17 @@ function getFishKey() {
 }
 
 /**
- * Settings screens still store Polly or OpenAI voice names. Only a real Fish
- * reference id (32 hex chars) is used as a voice; anything else falls back to the
- * default voice so an old config can never send an unknown id upstream.
+ * Chatbot Settings stores a Fish reference id (see lib/fishVoices), and that is
+ * what is used. Configs saved before the move to Fish hold Polly or OpenAI voice
+ * names instead; those are not reference ids, so they fall back to FISH_REFERENCE_ID
+ * if the deployment sets one and to the default voice otherwise. An unknown id is
+ * never sent upstream.
  */
 export function resolveFishVoice(voiceId) {
   const candidate = String(voiceId || "").trim();
-  if (REFERENCE_ID_PATTERN.test(candidate)) return candidate;
+  if (isFishReferenceId(candidate)) return candidate;
   const fromEnv = String(process.env.FISH_REFERENCE_ID || "").trim();
-  return REFERENCE_ID_PATTERN.test(fromEnv) ? fromEnv : DEFAULT_FISH_REFERENCE_ID;
+  return FISH_REFERENCE_ID_PATTERN.test(fromEnv) ? fromEnv : DEFAULT_FISH_REFERENCE_ID;
 }
 
 async function readError(response) {
