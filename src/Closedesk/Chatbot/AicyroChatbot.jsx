@@ -13,6 +13,7 @@ import { getOrCreateAnonId } from "../../lib/cookiePersonalization";
 import { createAiLogger, createVoiceLogger } from "../../lib/loggerPresets";
 import { generateCorrelationId, fetchWithTrace } from "../../lib/tracer";
 import { FishVoiceCall } from "../../lib/voiceCall";
+import { DEFAULT_FISH_REFERENCE_ID, normalizeFishVoice } from "../../lib/fishVoices";
 
 const uiLogger = createAiLogger("ChatbotWidget");
 const voiceLogger = createVoiceLogger("VoiceAgent");
@@ -426,7 +427,7 @@ export default function AicyroChatbot({ tenantId: propTenantId, siteMode = false
 
   const [botConfig, setBotConfig] = useState({
     botName: "Aicyro Front Desk", launcherText: "Need help?", greetingMessage: "Hi! I'm Aicyro's AI Assistant. How can I help you today?",
-    botAvatar: "ai_spark", customAvatarSvg: "", botVoice: "Joanna", voiceEnabled: true,
+    botAvatar: "ai_spark", customAvatarSvg: "", botVoice: DEFAULT_FISH_REFERENCE_ID, voiceEnabled: true,
     voiceChatAgent: true, photoUploads: true,
     enableDirectBooking: true, calendarActive: true,
   });
@@ -598,7 +599,7 @@ export default function AicyroChatbot({ tenantId: propTenantId, siteMode = false
     try {
       const txId = generateCorrelationId();
       const cleanText = text.replace(/[^\w\s,.!?]/gi, "");
-      const response = await fetchWithTrace("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId }, body: JSON.stringify({ text: cleanText, voiceId: botConfig.botVoice || "Joanna" }), signal: abortControllerRef.current.signal }, txId);
+      const response = await fetchWithTrace("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-tenant-id": tenantId }, body: JSON.stringify({ text: cleanText, voiceId: botConfig.botVoice }), signal: abortControllerRef.current.signal }, txId);
 
       if (!response.ok) throw new Error("TTS request failed");
       const blob = await response.blob();
@@ -642,7 +643,7 @@ export default function AicyroChatbot({ tenantId: propTenantId, siteMode = false
             botName: data.botName || "Aicyro Front Desk", launcherText: data.launcherText || "Need help?",
             greetingMessage: data.greetingMessage || "Hi! I'm Aicyro's AI Assistant. How can I help you today?",
             botAvatar: data.botAvatar || "ai_spark", customAvatarSvg: data.customAvatarSvg || "",
-            botVoice: data.botVoice || "Joanna", voiceEnabled: voiceState,
+            botVoice: normalizeFishVoice(data.botVoice), voiceEnabled: voiceState,
             voiceChatAgent: voiceState,
             photoUploads: photoState,
             enableDirectBooking: directBooking,
