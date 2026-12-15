@@ -2,6 +2,7 @@
 import { db } from "./firebase";
 import { ref, get } from "firebase/database";
 import { getSiteSettingsCached } from "../config/siteSettings";
+import { DEFAULT_FISH_REFERENCE_ID, normalizeFishVoice } from "./fishVoices";
 
 // Chatbot config is read on every chat and voice turn and changes rarely, yet a
 // Firebase read costs 0.3 to 1.7 s of dead air before the model even starts. Turns
@@ -308,8 +309,8 @@ export async function getMasterRuleBook(
     voice: "marin",
     // Realtime agent voice (OpenAI voice names).
     voiceAgentVoice: "marin",
-    // Read-aloud voice (Amazon Polly). Mapped to a real Polly voice in /api/tts.
-    botVoice: "ash",
+    // The Fish Audio voice everything speaks with, as a reference id.
+    botVoice: DEFAULT_FISH_REFERENCE_ID,
 
     temperature: 0.4,
     strictValidation: false,
@@ -380,12 +381,10 @@ export async function getMasterRuleBook(
           data.additionalConversationalRules || botConfig.additionalConversationalRules,
         basePrompt: data.basePrompt || botConfig.basePrompt,
         tone: data.tone || botConfig.tone,
-        // Two different voices, deliberately.
-        // botVoice is an Amazon Polly voice used by read-aloud / TTS.
-        // voiceAgentVoice is the OpenAI voice the live realtime agent speaks with,
-        // set in Chatbot Settings. It wins here. The botVoice mapping stays as a
-        // fallback so configs saved before voiceAgentVoice existed keep working.
-        botVoice: data.botVoice || botConfig.botVoice,
+        // botVoice is the Fish Audio reference id the desk speaks with, set in
+        // Chatbot Settings. A config saved before the move to Fish holds a Polly
+        // name instead, which reads as the default voice.
+        botVoice: normalizeFishVoice(data.botVoice || botConfig.botVoice),
         voice: toRealtimeVoice(
           data.voiceAgentVoice || data.botVoice || data.voice || botConfig.voice,
         ),
